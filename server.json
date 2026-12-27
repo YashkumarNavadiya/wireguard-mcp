@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.YashkumarNavadiya/wireguard-mcp",
+  "title": "WireGuard MCP",
+  "description": "Token-efficient MCP server for WireGuard mesh inspection, peer telemetry, keygen, and config.",
+  "repository": {
+    "url": "https://github.com/YashkumarNavadiya/wireguard-mcp",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "wireguard-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

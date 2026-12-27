@@ -1,0 +1,17 @@
+name: Tool / Feature Request
+description: Suggest a new WireGuard MCP tool or improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Tool or Feature Idea
+      description: Describe the WireGuard capability or MCP tool you'd like added.
+    validations:
+      required: true
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Use Case
+      description: How would AI agents or artists use this?
