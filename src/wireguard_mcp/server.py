@@ -22,9 +22,23 @@ TOOLS: list[dict[str, Any]] = [
     _tool("wg_status", "Check wg and wg-quick availability", {}),
     _tool(
         "wg_inspect",
-        "Inspect WireGuard & generate keys: show_interfaces, show, generate_keypair, generate_psk",
+        "Inspect WireGuard & manage peers: show_interfaces, show, latest_handshakes, transfer, generate_keypair, generate_psk, up, down, set_peer, remove_peer",
         {
-            "action": {"type": "string", "enum": ["show_interfaces", "show", "generate_keypair", "generate_psk"]},
+            "action": {
+                "type": "string",
+                "enum": [
+                    "show_interfaces",
+                    "show",
+                    "latest_handshakes",
+                    "transfer",
+                    "generate_keypair",
+                    "generate_psk",
+                    "up",
+                    "down",
+                    "set_peer",
+                    "remove_peer",
+                ],
+            },
             "params": {"type": "object", "default": {}},
         },
         ["action"],
@@ -50,10 +64,13 @@ def _wg_bin() -> str:
     return found
 
 
-def _run_wg(args: list[str], stdin_data: str | None = None) -> str:
-    proc = subprocess.run([_wg_bin(), *args], input=stdin_data, capture_output=True, text=True, timeout=15, check=False)  # nosec B603 - validated list without shell=True
+def _run_bin(bin_name: str, args: list[str], stdin_data: str | None = None) -> str:
+    found = shutil.which(bin_name)
+    if not found:
+        raise RuntimeError(f"'{bin_name}' binary not found in PATH")
+    proc = subprocess.run([found, *args], input=stdin_data, capture_output=True, text=True, timeout=15, check=False)  # nosec B603 - validated list without shell=True
     if proc.returncode != 0:
-        raise RuntimeError(f"wg {' '.join(args)} failed ({proc.returncode}): {proc.stderr.strip()}")
+        raise RuntimeError(f"{bin_name} {' '.join(args)} failed ({proc.returncode}): {proc.stderr.strip()}")
     return proc.stdout
 
 
@@ -89,19 +106,40 @@ def _dispatch_tool(name: str, args: dict[str, Any]) -> Any:
     if name == "wg_inspect":
         act = args["action"]
         p = args.get("params", {})
+        iface = str(p.get("interface", "wg0"))
         if act == "show_interfaces":
-            out = _run_wg(["show", "interfaces"]).strip()
+            out = _run_bin("wg", ["show", "interfaces"]).strip()
             return {"interfaces": out.split() if out else []}
         if act == "show":
-            iface = str(p.get("interface", "wg0"))
-            raw = _run_wg(["show", iface, "dump"])
+            raw = _run_bin("wg", ["show", iface, "dump"])
             return {"interface_name": iface, **_parse_wg_dump(raw)}
+        if act == "latest_handshakes":
+            return {"interface": iface, "output": _run_bin("wg", ["show", iface, "latest-handshakes"]).splitlines()}
+        if act == "transfer":
+            return {"interface": iface, "output": _run_bin("wg", ["show", iface, "transfer"]).splitlines()}
         if act == "generate_keypair":
-            priv = _run_wg(["genkey"]).strip()
-            pub = _run_wg(["pubkey"], stdin_data=priv + "\n").strip()
+            priv = _run_bin("wg", ["genkey"]).strip()
+            pub = _run_bin("wg", ["pubkey"], stdin_data=priv + "\n").strip()
             return {"private_key": priv, "public_key": pub}
         if act == "generate_psk":
-            return {"preshared_key": _run_wg(["genpsk"]).strip()}
+            return {"preshared_key": _run_bin("wg", ["genpsk"]).strip()}
+        if act in ("up", "down"):
+            if not p.get("confirm"):
+                raise ValueError(f"{act} requires params.confirm=true")
+            return {"interface": iface, "output": _run_bin("wg-quick", [act, iface])}
+        if act == "set_peer":
+            if not p.get("confirm"):
+                raise ValueError("set_peer requires params.confirm=true")
+            cmd = ["set", iface, "peer", str(p["public_key"])]
+            if p.get("allowed_ips"):
+                cmd.extend(["allowed-ips", str(p["allowed_ips"])])
+            if p.get("endpoint"):
+                cmd.extend(["endpoint", str(p["endpoint"])])
+            return {"interface": iface, "output": _run_bin("wg", cmd)}
+        if act == "remove_peer":
+            if not p.get("confirm"):
+                raise ValueError("remove_peer requires params.confirm=true")
+            return {"interface": iface, "output": _run_bin("wg", ["set", iface, "peer", str(p["public_key"]), "remove"])}
         raise ValueError(f"Unknown action: {act}")
 
     if name == "wg_config":
@@ -133,7 +171,7 @@ def handle_rpc_request(req: dict[str, Any]) -> dict[str, Any] | None:
     if method == "notifications/initialized":
         return None
     if method == "initialize":
-        return {"jsonrpc": "2.0", "id": req_id, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {}, "prompts": {}, "resources": {}}, "serverInfo": {"name": "wireguard-mcp", "version": "0.1.0"}}}
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {}, "prompts": {}, "resources": {}}, "serverInfo": {"name": "wireguard-mcp", "version": "0.2.0"}}}
     if method == "tools/list":
         return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}}
     if method == "prompts/list":
