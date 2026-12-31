@@ -16,5 +16,10 @@ dependencies = []
 [project.scripts]
 wireguard-mcp = "wireguard_mcp.server:main"
 
+[project.urls]
+Homepage = "https://mcprush.com/yashkumarnavadiya/wireguard-mcp"
+Repository = "https://github.com/YashkumarNavadiya/wireguard-mcp"
+Issues = "https://github.com/YashkumarNavadiya/wireguard-mcp/issues"
+
 [tool.setuptools.packages.find]
 where = ["src"]
