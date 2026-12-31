@@ -11,49 +11,76 @@ from typing import Any
 logger = logging.getLogger("wireguard_mcp")
 
 
-def _tool(name: str, description: str, properties: dict[str, Any], required: list[str] | None = None) -> dict[str, Any]:
-    schema: dict[str, Any] = {"type": "object", "properties": properties}
-    if required:
-        schema["required"] = required
-    return {"name": name, "description": description, "inputSchema": schema}
-
-
 TOOLS: list[dict[str, Any]] = [
-    _tool("wg_status", "Check wg and wg-quick availability", {}),
-    _tool(
-        "wg_inspect",
-        "Inspect WireGuard & manage peers: show_interfaces, show, latest_handshakes, transfer, generate_keypair, generate_psk, up, down, set_peer, remove_peer",
-        {
-            "action": {
-                "type": "string",
-                "enum": [
-                    "show_interfaces",
-                    "show",
-                    "latest_handshakes",
-                    "transfer",
-                    "generate_keypair",
-                    "generate_psk",
-                    "up",
-                    "down",
-                    "set_peer",
-                    "remove_peer",
-                ],
+    {
+        "name": "wg_status",
+        "description": "Check wg and wg-quick availability",
+        "inputSchema": {
+            "type": "object",
+            "properties": {}
+        }
+    },
+    {
+        "name": "wg_inspect",
+        "description": "Inspect WireGuard & manage peers: show_interfaces, show, latest_handshakes, transfer, generate_keypair, generate_psk, up, down, set_peer, remove_peer",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": [
+                        "show_interfaces",
+                        "show",
+                        "latest_handshakes",
+                        "transfer",
+                        "generate_keypair",
+                        "generate_psk",
+                        "up",
+                        "down",
+                        "set_peer",
+                        "remove_peer"
+                    ]
+                },
+                "params": {
+                    "type": "object",
+                    "default": {}
+                }
             },
-            "params": {"type": "object", "default": {}},
-        },
-        ["action"],
-    ),
-    _tool(
-        "wg_config",
-        "Render a WireGuard peer/interface .conf template",
-        {
-            "address": {"type": "string"},
-            "listen_port": {"type": "integer", "default": 51820},
-            "private_key_placeholder": {"type": "string", "default": "<PRIVATE_KEY>"},
-            "peers": {"type": "array", "items": {"type": "object"}, "default": []},
-        },
-        ["address"],
-    ),
+            "required": [
+                "action"
+            ]
+        }
+    },
+    {
+        "name": "wg_config",
+        "description": "Render a WireGuard peer/interface .conf template",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "string"
+                },
+                "listen_port": {
+                    "type": "integer",
+                    "default": 51820
+                },
+                "private_key_placeholder": {
+                    "type": "string",
+                    "default": "<PRIVATE_KEY>"
+                },
+                "peers": {
+                    "type": "array",
+                    "items": {
+                        "type": "object"
+                    },
+                    "default": []
+                }
+            },
+            "required": [
+                "address"
+            ]
+        }
+    }
 ]
 
 
